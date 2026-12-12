@@ -16,6 +16,8 @@ import { ordenarPorCategorias } from "@/utils/categorias";
 import { useCategorias } from "@/lib/categorias";
 import type { Musica } from "@/types/musica";
 import { CifraPagina } from "./CifraPagina";
+import type { NavegacaoRepertorioProps } from "./NavegacaoRepertorio";
+import { posicaoNoRepertorio, type ItemRepertorio } from "@/utils/navegacaoRepertorio";
 
 type Repertorio = {
   id: string;
@@ -68,6 +70,9 @@ export function MusicaList() {
   // link salvo/compartilhado) pra `selectedMusicaId` — undefined cai pra
   // Principal via `resolverConteudoVersao`, mesma resolução do ticket 1.
   const [selectedVersaoId, setSelectedVersaoId] = useState<string | null>(null);
+  // Repertório de onde a música foi aberta (parâmetro `rep` da URL) — liga a
+  // navegação anterior/próxima. Ausente quando aberta pela busca ou lista geral.
+  const [repertorioAbertoId, setRepertorioAbertoId] = useState<string | null>(null);
 
   // Sincroniza a URL inicial, histórico de navegação e filtros salvos na URL
   useEffect(() => {
@@ -86,6 +91,7 @@ export function MusicaList() {
       setCategoria(params.get("cat") || "");
       setTempo(params.get("tempo") || "");
       setSelectedVersaoId(params.get("versao"));
+      setRepertorioAbertoId(params.get("rep"));
     };
 
     handleLocationChange();
@@ -132,18 +138,26 @@ export function MusicaList() {
     return musicas.find(m => m.id === selectedMusicaId) ?? null;
   }, [musicas, selectedMusicaId]);
 
-  const handleMusicaClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string, versaoId?: string) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
+  // Abre uma música, refletindo na URL a Versão escolhida e o Repertório de
+  // origem (preservando os parâmetros de busca)
+  const abrirMusica = (id: string, versaoId?: string, repertorioId?: string) => {
     setSelectedMusicaId(id);
     setSelectedVersaoId(versaoId ?? null);
+    setRepertorioAbertoId(repertorioId ?? null);
 
-    // Preserva parâmetros de busca ao navegar, refletindo a Versão escolhida
     const params = new URLSearchParams(window.location.search);
     if (versaoId) params.set("versao", versaoId);
     else params.delete("versao");
+    if (repertorioId) params.set("rep", repertorioId);
+    else params.delete("rep");
     const query = params.toString();
     window.history.pushState(null, "", `/musica/${id}${query ? `?${query}` : ""}`);
+  };
+
+  const handleMusicaClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string, versaoId?: string, repertorioId?: string) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    abrirMusica(id, versaoId, repertorioId);
   };
 
   const handleSelecionarVersao = (versaoId: string) => {
@@ -161,10 +175,16 @@ export function MusicaList() {
     if (e) e.preventDefault();
     setSelectedMusicaId(null);
     setSelectedVersaoId(null);
+    // Volta mostrando o Repertório de onde a música foi aberta
+    if (repertorioAbertoId && activeRepertorios.some((r) => r.id === repertorioAbertoId)) {
+      setSelectedRepTabId(repertorioAbertoId);
+    }
+    setRepertorioAbertoId(null);
 
-    // Preserva parâmetros de busca ao retornar para a lista, descartando a Versão
+    // Preserva parâmetros de busca ao retornar para a lista, descartando a Versão e o Repertório
     const params = new URLSearchParams(window.location.search);
     params.delete("versao");
+    params.delete("rep");
     const query = params.toString();
     window.history.pushState(null, "", `/${query ? `?${query}` : ""}`);
   };
@@ -270,6 +290,28 @@ export function MusicaList() {
     });
   }, [selectedRepertorio, musicas]);
 
+  // Anterior/próxima quando a música aberta veio de um Repertório ativo
+  const navegacaoRepertorio = useMemo((): NavegacaoRepertorioProps | undefined => {
+    if (!selectedMusicaId || !repertorioAbertoId) return undefined;
+    const rep = activeRepertorios.find((r) => r.id === repertorioAbertoId);
+    if (!rep?.musicasIds) return undefined;
+    const porId = new Map(musicas.map((m) => [m.id, m]));
+    const posicao = posicaoNoRepertorio(rep.musicasIds, rep.versoesFixadas, selectedMusicaId, (id) => porId.has(id));
+    if (!posicao) return undefined;
+    const vizinho = (item?: ItemRepertorio) => {
+      const musica = item && porId.get(item.musicaId);
+      if (!item || !musica) return undefined;
+      return { titulo: musica.titulo, categoria: musica.categoria, onIr: () => abrirMusica(item.musicaId, item.versaoId, rep.id) };
+    };
+    return {
+      nomeRepertorio: rep.nome,
+      posicao: posicao.posicao,
+      total: posicao.total,
+      anterior: vizinho(posicao.anterior),
+      proxima: vizinho(posicao.proxima),
+    };
+  }, [selectedMusicaId, repertorioAbertoId, activeRepertorios, musicas]);
+
   // Ignoramos o "tempo" como filtro que esconde o repertório, pois ele é setado automaticamente pela API
   const hasFilters = busca || categoria;
 
@@ -304,6 +346,7 @@ export function MusicaList() {
         musica={selectedMusica}
         versaoId={selectedVersaoId ?? undefined}
         onSelecionarVersao={handleSelecionarVersao}
+        repertorio={navegacaoRepertorio}
         voltar={
           <button
             onClick={handleBackToList}
@@ -419,8 +462,8 @@ export function MusicaList() {
             <div className="grid gap-4 border-l-4 border-primary-500 pl-4 py-2">
               {musicasDoDia.map((musica, index) => (
                 <Link
-                  href={`/musica/${musica.id}${musica.versaoFixadaId ? `?versao=${musica.versaoFixadaId}` : ""}`}
-                  onClick={(e) => handleMusicaClick(e, musica.id, musica.versaoFixadaId)}
+                  href={`/musica/${musica.id}?${new URLSearchParams({ ...(musica.versaoFixadaId ? { versao: musica.versaoFixadaId } : {}), ...(selectedRepTabId ? { rep: selectedRepTabId } : {}) })}`}
+                  onClick={(e) => handleMusicaClick(e, musica.id, musica.versaoFixadaId, selectedRepTabId ?? undefined)}
                   key={`rep-${musica.id}-${index}`}
                   className="block bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 overflow-hidden group relative"
                 >

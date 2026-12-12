@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { CifraViewer } from "./CifraViewer";
 import { VersaoSelector } from "./VersaoSelector";
+import { BarraRepertorio, FimDaCifraRepertorio, type NavegacaoRepertorioProps } from "./NavegacaoRepertorio";
 import {
   resolverConteudoVersao,
   resolverVersaoIdEfetivo,
@@ -23,6 +24,8 @@ type CifraPaginaProps = {
   onSelecionarVersao: (versaoId: string) => void;
   /** O "voltar": `Link` na rota própria, `button` no modo embutido na lista. */
   voltar: ReactNode;
+  /** Presente quando a cifra foi aberta a partir de um Repertório: anterior/próxima. */
+  repertorio?: NavegacaoRepertorioProps;
 };
 
 /**
@@ -31,7 +34,7 @@ type CifraPaginaProps = {
  * abre a cifra sem navegar de fato) renderizam por aqui, senão uma das duas
  * fica pra trás a cada campo novo.
  */
-export function CifraPagina({ musica, versaoId, onSelecionarVersao, voltar }: CifraPaginaProps) {
+export function CifraPagina({ musica, versaoId, onSelecionarVersao, voltar, repertorio }: CifraPaginaProps) {
   const conteudo = resolverConteudoVersao(musica, versaoId);
   const versaoSelecionadaId = resolverVersaoIdEfetivo(musica, versaoId);
   const musicaExibida: Musica = { ...musica, ...conteudo };
@@ -45,6 +48,8 @@ export function CifraPagina({ musica, versaoId, onSelecionarVersao, voltar }: Ci
     <main className="p-3 md:p-6">
       <div className="max-w-3xl mx-auto">
         {voltar}
+
+        {repertorio && <BarraRepertorio {...repertorio} />}
 
         {temMultiplasVersoes && (
           <VersaoSelector
@@ -64,6 +69,8 @@ export function CifraPagina({ musica, versaoId, onSelecionarVersao, voltar }: Ci
           musica={musicaExibida}
           videoReferenciaId={videoReferenciaId}
         />
+
+        {repertorio && <FimDaCifraRepertorio proxima={repertorio.proxima} nomeRepertorio={repertorio.nomeRepertorio} />}
       </div>
     </main>
   );
