@@ -7,7 +7,7 @@ import { db, auth } from "@/lib/firebase";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, X, Save, Plus, ArrowLeft, Calendar, FileText, Trash2, CheckCircle2, AlertCircle, Layers, BookOpen, ArrowDownUp } from "lucide-react";
+import { GripVertical, X, Save, Plus, ArrowLeft, Calendar, FileText, Trash2, CheckCircle2, AlertCircle, Layers, BookOpen, ArrowDownUp, FileMusic } from "lucide-react";
 import type { Musica } from "@/types/musica";
 import { useCategorias } from "@/lib/categorias";
 import { ordenarPelaMissa } from "@/utils/seletorMusicas";
@@ -246,9 +246,10 @@ export function RepertorioManager({ musicas }: { musicas: Musica[] }) {
     if (await salvarRepertorio()) alert("Repertório atualizado com sucesso!");
   };
 
-  // O Folheto lê o Repertório salvo — salva antes para não sair sem as últimas mudanças
-  const handleAbrirFolheto = async () => {
-    if (await salvarRepertorio()) router.push(`/admin/repertorio/${selectedRepId}/folheto`);
+  // O Folheto e o PDF de cifras leem o Repertório salvo — salva antes para não
+  // sair sem as últimas mudanças
+  const handleAbrir = async (pagina: "folheto" | "cifras") => {
+    if (await salvarRepertorio()) router.push(`/admin/repertorio/${selectedRepId}/${pagina}`);
   };
 
   const salvarRepertorio = async (): Promise<boolean> => {
@@ -315,13 +316,22 @@ export function RepertorioManager({ musicas }: { musicas: Musica[] }) {
           
           <div className="flex gap-2">
             <button
-              onClick={handleAbrirFolheto}
+              onClick={() => handleAbrir("folheto")}
               disabled={saving || !nomeEdicao.trim() || !dataEdicao}
               title="Salva o Repertório e monta o folheto"
               className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-white hover:bg-gray-50 disabled:opacity-50 border border-gray-300 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
             >
               <BookOpen size={16} />
               Folheto
+            </button>
+            <button
+              onClick={() => handleAbrir("cifras")}
+              disabled={saving || !nomeEdicao.trim() || !dataEdicao}
+              title="Salva o Repertório e monta o PDF com as cifras"
+              className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-white hover:bg-gray-50 disabled:opacity-50 border border-gray-300 text-gray-800 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+            >
+              <FileMusic size={16} />
+              Cifras
             </button>
             <button
               onClick={handleSaveRepertorio}

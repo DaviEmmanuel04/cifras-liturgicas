@@ -12,8 +12,8 @@ import { coresLiturgicas, variaveisDaPaleta, type LiturgicalColor } from "@/comp
 import { getLiturgicalDayByDate } from "@/app/actions";
 import { estrofesDaLetra, interpretarAvisos } from "@/utils/folheto";
 import { resolverConteudoVersao } from "@/utils/resolverVersao";
-import { tablaturasDeFirestore } from "@/utils/tablaturaFirestore";
-import { versoesDeFirestore } from "@/utils/versaoFirestore";
+import { carregarMusicasDoRepertorio } from "@/lib/repertorio";
+import { dataPorExtenso } from "@/utils/dataPorExtenso";
 import type { Musica } from "@/types/musica";
 
 type RepertorioFolheto = {
@@ -27,17 +27,6 @@ type RepertorioFolheto = {
 };
 
 const nomeDaCor = (cor: LiturgicalColor) => coresLiturgicas.find((c) => c.cor === cor)?.nome ?? cor;
-
-function dataPorExtenso(data: string): string {
-  // Meio-dia evita que o fuso horário empurre a data para o dia anterior
-  const texto = new Date(`${data}T12:00:00`).toLocaleDateString("pt-BR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
 
 export default function FolhetoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -81,20 +70,7 @@ export default function FolhetoPage({ params }: { params: Promise<{ id: string }
         });
         setComunidade(configSnap.exists() ? configSnap.data().comunidade ?? "" : "");
 
-        const snaps = await Promise.all((rep.musicasIds ?? []).map((musicaId) => getDoc(doc(db, "musicas", musicaId))));
-        setMusicas(
-          snaps
-            .filter((snap) => snap.exists())
-            .map((snap) => {
-              const data = snap.data()!;
-              return {
-                id: snap.id,
-                ...data,
-                tablaturas: tablaturasDeFirestore(data.tablaturas),
-                versoes: data.versoes ? versoesDeFirestore(data.versoes) : undefined,
-              } as Musica;
-            })
-        );
+        setMusicas(await carregarMusicasDoRepertorio(rep.musicasIds ?? []));
       } catch (error) {
         console.error("Erro ao carregar o folheto:", error);
       } finally {
