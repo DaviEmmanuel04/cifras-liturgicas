@@ -19,7 +19,13 @@ type VersaoFirestore = Omit<Versao, "tablaturas"> & {
 
 export function versoesParaFirestore(versoes: Versao[]): VersaoFirestore[] {
   return versoes.map((versao) => {
-    const { tablaturas, ...resto } = versao;
+    // O Firestore rejeita a gravação inteira se algum campo valer `undefined`
+    // — e campos opcionais chegam assim do formulário (ex. Vídeo de
+    // Referência vazio). Ausente e `undefined` significam o mesmo aqui.
+    const definidos = Object.fromEntries(
+      Object.entries(versao).filter(([, valor]) => valor !== undefined)
+    ) as Versao;
+    const { tablaturas, ...resto } = definidos;
     return tablaturas !== undefined ? { ...resto, tablaturas: tablaturasParaFirestore(tablaturas) } : { ...resto };
   });
 }

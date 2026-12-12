@@ -84,3 +84,23 @@ describe("versoesDeFirestore", () => {
     ]);
   });
 });
+
+describe("versoesParaFirestore — campos indefinidos", () => {
+  // O Firestore rejeita a gravação inteira se qualquer campo valer `undefined`
+  // ("Unsupported field value: undefined") — era o que quebrava criar Versões
+  // de músicas sem Vídeo de Referência.
+  it("omite campos com valor undefined", () => {
+    const [versao] = versoesParaFirestore([
+      { id: "v1", rotulo: "Completa", tom: "D", letraCifra: "", videoReferencia: undefined, capotraste: undefined },
+    ]);
+    expect(Object.values(versao)).not.toContain(undefined);
+    expect(versao).toEqual({ id: "v1", rotulo: "Completa", tom: "D", letraCifra: "" });
+  });
+
+  it("mantém valores vazios que o Firestore aceita", () => {
+    const [versao] = versoesParaFirestore([
+      { id: "v1", rotulo: "A", tom: "D", letraCifra: "", videoReferencia: "", videoReferenciaSuprimida: false, capotraste: 0 },
+    ]);
+    expect(versao).toEqual({ id: "v1", rotulo: "A", tom: "D", letraCifra: "", videoReferencia: "", videoReferenciaSuprimida: false, capotraste: 0 });
+  });
+});
