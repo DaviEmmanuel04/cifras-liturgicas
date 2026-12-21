@@ -9,7 +9,7 @@ import { ArrowLeft, Copy, Layers, Minus, Pencil, Plus, RotateCcw, Save, Star, Tr
 import { CifraRenderer } from "@/components/CifraRenderer";
 import { InteractiveCifraEditor } from "@/components/InteractiveCifraEditor";
 import { TablaturaEditor } from "@/components/TablaturaEditor";
-import { convertPdfAction } from "@/app/actions";
+import { converterPdfEmCifra } from "@/utils/pdfCifra";
 import { obterEstiloTempoLiturgico } from "@/utils/tempoLiturgico";
 import type { SecaoTablatura } from "@/types/tablatura";
 import { tablaturasDeFirestore, tablaturasParaFirestore } from "@/utils/tablaturaFirestore";
@@ -210,20 +210,18 @@ export default function EditarMusicaPage({ params }: { params: Promise<{ id: str
     if (!file) return;
 
     setImporting(true);
-    const data = new FormData();
-    data.append("file", file);
 
     try {
-      const result = await convertPdfAction(data);
-      if (result.success && result.text) {
+      const resultado = await converterPdfEmCifra(file);
+      if (resultado.letraCifra) {
         setFormData(prev => ({
           ...prev,
-          letraCifra: result.text || ""
+          letraCifra: resultado.letraCifra
         }));
         setSujo(true);
         setMostrarAvisoPdf(true);
       } else {
-        alert("Erro na conversão: " + (result.error || "Formato desconhecido"));
+        alert("Não encontrei texto de cifra nesse PDF. Ele pode ser uma imagem escaneada.");
       }
     } catch (err) {
       console.error(err);
