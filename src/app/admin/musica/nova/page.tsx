@@ -9,7 +9,7 @@ import { ArrowLeft, Save, Upload, Youtube } from "lucide-react";
 import { CifraRenderer } from "@/components/CifraRenderer";
 import { InteractiveCifraEditor } from "@/components/InteractiveCifraEditor";
 import { TablaturaEditor } from "@/components/TablaturaEditor";
-import { convertPdfAction } from "@/app/actions";
+import { converterPdfEmCifra } from "@/utils/pdfCifra";
 import { obterEstiloTempoLiturgico } from "@/utils/tempoLiturgico";
 import type { SecaoTablatura } from "@/types/tablatura";
 import { tablaturasParaFirestore } from "@/utils/tablaturaFirestore";
@@ -25,6 +25,9 @@ export default function NovaMusicaPage() {
   const [loading, setLoading] = useState(false);
   const [importing, setImporting] = useState(false);
   const [mostrarAvisoPdf, setMostrarAvisoPdf] = useState(false);
+  // Capotraste lido do PDF: esta tela não tem o campo, então só avisamos
+  // para ajustar na edição depois de salvar.
+  const [capotrastePdf, setCapotrastePdf] = useState(0);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -57,20 +60,21 @@ export default function NovaMusicaPage() {
     if (!file) return;
 
     setImporting(true);
-    const data = new FormData();
-    data.append("file", file);
 
     try {
-      const result = await convertPdfAction(data);
-      if (result.success && result.text) {
+      const resultado = await converterPdfEmCifra(file);
+      if (resultado.letraCifra) {
         setFormData(prev => ({
           ...prev,
-          letraCifra: result.text || "",
-          titulo: prev.titulo === "" ? file.name.replace(/\.pdf$/i, "") : prev.titulo
+          letraCifra: resultado.letraCifra,
+          titulo: prev.titulo === "" ? (resultado.titulo ?? file.name.replace(/\.pdf$/i, "")) : prev.titulo,
+          artista: prev.artista === "" ? (resultado.artista ?? "") : prev.artista,
+          tom: prev.tom === "" ? (resultado.tom ?? "") : prev.tom,
         }));
+        setCapotrastePdf(resultado.capotraste ?? 0);
         setMostrarAvisoPdf(true);
       } else {
-        alert("Erro na conversão: " + (result.error || "Formato desconhecido"));
+        alert("Não encontrei texto de cifra nesse PDF. Ele pode ser uma imagem escaneada.");
       }
     } catch (err) {
       console.error(err);
@@ -289,6 +293,9 @@ export default function NovaMusicaPage() {
                 <div className="mb-3 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-yellow-800 text-xs flex justify-between items-center animate-pulse-once">
                   <span>
                     <strong>Atenção:</strong> A conversão automática de PDF não é 100% perfeita. Por favor, revise o alinhamento dos acordes e a letra antes de salvar.
+                    {capotrastePdf > 0 && (
+                      <> O PDF indica <strong>capotraste na {capotrastePdf}ª casa</strong>: defina isso na edição da música depois de salvar.</>
+                    )}
                   </span>
                   <button 
                     type="button" 
